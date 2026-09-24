@@ -116,7 +116,8 @@ Yang masih perlu:
 - [x] Helper uji `autologin.html` dihapus dari `public/` dan `dist/` (diverifikasi hilang).
 - [x] `Login.jsx`: kredensial demo dibatasi `import.meta.env.DEV` — diverifikasi
   `Admin12345` **0 kemunculan** di bundle produksi (sebelumnya ikut ter-bundle).
-- [ ] Push 3 commit `dbgv-api` yang belum ter-upload (token GitHub lama sudah `401`).
+- [x] Kedua repo ter-push: `dbgv-api` (commit `65c24f4`) & `dbgv-web` (commit `a3b3e6e`),
+  keduanya private di bawah akun `pram45`.
 
 ---
 
@@ -482,9 +483,9 @@ Sebelum deploy:
 - [x] `composer.json` name/description diperbaiki
 - [x] `public/autologin.html` dihapus (dari `public/` dan `dist/`)
 - [x] Konfigurasi nginx §5.7 diuji nyata dan diperbaiki (2 bug)
+- [x] Repo `dbgv-web` dibuat + di-push
+- [x] Kedua repo private dan bebas `.env`/`vendor`/`node_modules` (diverifikasi lewat GitHub API)
 - [ ] `APP_NAME="DBGV"` di `.env` produksi (sudah di `.env.example`)
-- [ ] Repo `dbgv-web` dibuat + di-push
-- [ ] Commit perbaikan terakhir di-push ke `dbgv-api`
 
 Saat deploy:
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` https
