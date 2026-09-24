@@ -64,8 +64,13 @@ Ini blocker, bukan saran. Nomor 1–4 bisa membuat data produksi rusak atau akun
 8. **Ganti `DB_PASSWORD` root MySQL.** Jangan pakai user `root` untuk aplikasi. Buat user khusus
    dengan hak terbatas ke satu database saja (langkah 4).
 
-9. **`APP_NAME` masih `Laravel`.** Di `.env.example` maupun `.env`. Set `APP_NAME="DBGV"` agar
-   pesan error/notifikasi ikut berubah.
+9. **`APP_NAME` masih `Laravel` di `.env.example` — sudah diganti jadi `DBGV`.** Di server
+   tetap set `APP_NAME="DBGV"` saat menyalin `.env.example` (lihat §5.3).
+
+10. **Kredensial demo di frontend — sudah ditutup.** `Login.jsx` mengisi otomatis
+    `admin / Admin12345!` saat development dan menampilkan hint-nya. Keduanya kini dibungkus
+    `import.meta.env.DEV`, jadi tidak ikut ke bundle produksi. Diverifikasi: string
+    `Admin12345` **0 kemunculan** di `dist/assets/*.js`.
 
 ---
 
