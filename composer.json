@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "dbgv/api",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "REST API manajemen data influencer DBGV (Laravel 13 + MySQL 8).",
+    "keywords": ["dbgv", "influencer", "api", "laravel"],
     "license": "MIT",
     "require": {
         "php": "^8.3",

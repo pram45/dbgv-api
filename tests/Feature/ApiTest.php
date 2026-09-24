@@ -77,6 +77,35 @@ class ApiTest extends TestCase
         $this->getJson('/api/influencers')->assertStatus(401);
     }
 
+    /**
+     * Regresi: tanpa header Accept: application/json, Laravel 13 sempat
+     * melempar RouteNotFoundException dari route('login') sehingga balasannya
+     * 500, bukan 401. Frontend mengirim Accept: application/json, tapi browser
+     * biasa / curl tidak -- dan token yang kedaluwarsa harus tetap 401.
+     */
+    public function test_tanpa_accept_json_tetap_401_bukan_500(): void
+    {
+        $this->withHeaders(['Accept' => '*/*'])
+            ->get('/api/influencers')
+            ->assertStatus(401);
+    }
+
+    /**
+     * Login harus dibatasi supaya tidak bisa di-brute-force.
+     * Username unik per test supaya limiter (per username+IP) tidak bocor
+     * ke test lain dalam proses yang sama.
+     */
+    public function test_login_dibatasi_setelah_lima_percobaan(): void
+    {
+        $payload = ['username' => 'throttle_probe', 'password' => 'salah'];
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/auth/login', $payload)->assertStatus(422);
+        }
+
+        $this->postJson('/api/auth/login', $payload)->assertStatus(429);
+    }
+
     public function test_viewer_hanya_bisa_membaca(): void
     {
         $this->seedPermissions();

@@ -15,6 +15,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Aplikasi ini API-only dan tidak punya route bernama 'login'.
+        // Laravel 13 memanggil callback redirect ini SECARA EAGER saat
+        // membangun AuthenticationException, sehingga `route('login')`
+        // melempar RouteNotFoundException -> 500 (bukan 401) untuk
+        // request yang tidak mengirim header Accept: application/json
+        // (mis. browser saat token kedaluwarsa, atau curl biasa).
+        // Kembalikan null supaya exception handler yang menentukan:
+        // /api/* tetap dijawab 401 JSON oleh shouldRenderJsonWhen di bawah.
+        $middleware->redirectGuestsTo(fn () => null);
+
         $middleware->alias([
             'perm' => EnsurePermission::class,
         ]);

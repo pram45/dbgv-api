@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 | Format permission = "{resource}.{action}", sama dengan isi tabel permissions.
 */
 
-Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
@@ -44,7 +44,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // --- Influencer ---
     Route::get('/influencers', [InfluencerController::class, 'index']);
-    Route::get('/influencers/export', [InfluencerController::class, 'export']);
+    Route::get('/influencers/export', [InfluencerController::class, 'export'])->middleware('throttle:export');
     Route::get('/influencers/{influencer}', [InfluencerController::class, 'show']);
     Route::middleware('perm:influencer,create')->post('/influencers', [InfluencerController::class, 'store']);
     Route::middleware('perm:influencer,update')->put('/influencers/{influencer}', [InfluencerController::class, 'update']);
