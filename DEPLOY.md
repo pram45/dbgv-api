@@ -93,27 +93,25 @@ dengan token 200 berisi data · SPA `/` dan `/database` 200 `text/html` · rate 
 
 Sudah beres dan terverifikasi:
 
-- [x] 19/19 test hijau di MySQL (`php artisan test`)
-- [x] `git init` + push ke https://github.com/pram45/dbgv-api
+- [x] 21/21 test hijau di MySQL (`php artisan test`, 61 assertion)
+- [x] `git init` + push commit pertama ke https://github.com/pram45/dbgv-api
 - [x] `npm run build` frontend sukses (dist 182 kB JS / 26 kB CSS, gzip 55 kB / 5 kB)
 - [x] `config:cache`, `route:cache`, `view:cache` jalan tanpa error
+- [x] Konfigurasi nginx produksi diuji nyata (nginx 1.28 + php-cgi) dan diperbaiki — lihat §1b
 
 Yang masih perlu:
 
-- [ ] Repo GitHub untuk `dbgv-web` (belum ada git sama sekali):
+- [x] Repo git untuk `dbgv-web` sudah di-`git init` + commit (`a3b3e6e`, 23 file).
+  Tinggal buat repo `dbgv-web` di GitHub dan push — butuh PAT baru:
   ```bash
   cd /c/Users/Pras/dbgv-web
-  git init -b main
-  git add -A
-  git commit -m "chore: initial commit frontend DBGV"
+  git remote add origin https://github.com/pram45/dbgv-web.git
+  git push -u origin main
   ```
-  lalu buat repo `dbgv-web` di GitHub dan push (sama seperti `dbgv-api`).
-  `autologin.html` sudah dihapus dari `public/` dan `dist/`, jadi tidak ikut ter-commit.
-- [ ] Push commit perbaikan terakhir (nginx §5.7, rate limit, `composer.json`).
-  Token GitHub yang dipakai sebelumnya sudah tidak valid (`401`), jadi butuh PAT baru:
-  ```bash
-  cd /c/Users/Pras/dbgv-api && git push
-  ```
+- [x] Helper uji `autologin.html` dihapus dari `public/` dan `dist/` (diverifikasi hilang).
+- [x] `Login.jsx`: kredensial demo dibatasi `import.meta.env.DEV` — diverifikasi
+  `Admin12345` **0 kemunculan** di bundle produksi (sebelumnya ikut ter-bundle).
+- [ ] Push 3 commit `dbgv-api` yang belum ter-upload (token GitHub lama sudah `401`).
 
 ---
 
@@ -343,12 +341,21 @@ npm ci
 npm run build          # hasil di dist/
 ```
 
+Kredensial demo (`admin / Admin12345!`) **tidak ikut ke bundle produksi** karena
+dibungkus `import.meta.env.DEV`. Sudah diverifikasi: string `Admin12345` 0 kemunculan
+di `dist/assets/*.js`.
+
 ### 6.2 Hapus helper uji
 
 ```bash
 rm -f public/autologin.html
 npm run build          # build ulang setelah dihapus
 ```
+
+**Sudah dikerjakan** — `autologin.html` sudah dihapus dari `public/` dan tidak ada lagi di
+`dist/`. Langkah ini disimpan sebagai pengingat kalau file itu muncul lagi (helper ini
+menyuntik token dari query string, jadi siapa pun bisa login dengan mengunjungi
+`/autologin.html?token=...`).
 
 Kalau build di lokal, cukup unggah isi `dist/` ke `/var/www/dbgv-web/dist` di server
 (`scp -r dist/* user@app.domain.com:/var/www/dbgv-web/dist/`).
@@ -488,3 +495,4 @@ Setelah deploy:
 - [ ] Password admin default diganti
 - [ ] Backup harian terjadwal
 - [ ] Login lewat browser berhasil dan CRUD jalan
+- [ ] `curl https://app.domain.com/up` tidak mengembalikan source code PHP
