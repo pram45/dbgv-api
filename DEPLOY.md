@@ -249,7 +249,8 @@ chmod -R 775 /var/www/dbgv-api/storage /var/www/dbgv-api/bootstrap/cache
 
 ### 5.7 nginx
 
-Buat `/etc/nginx/sites-available/dbgv`:
+Buat `/etc/nginx/sites-available/dbgv`.
+Versi lengkap + komentar lengkap juga ada di repo: `deploy/nginx-dbgv.conf`.
 
 ```nginx
 server {
