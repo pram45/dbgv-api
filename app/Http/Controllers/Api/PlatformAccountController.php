@@ -4,14 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Influencer;
-use App\Support\Metrics;
 use App\Support\PlatformRegistry;
 use Illuminate\Http\Request;
 
 /**
- * Satu controller generik untuk 5 platform (instagram|tiktok|twitter|thread|youtube).
- * Kolom rate divalidasi dinamis dari PlatformRegistry, jadi tidak ada 5 salinan kode.
- * Urutan parameter mengikuti urutan segmen URL: {influencer}/{platform}.
+ * Satu controller generik untuk 5 platform (instagram|tiktok|x|thread|youtube;
+ * alias `twitter` ikut diterima menuju `data_x`).
+ * Kolom `tier_id` diisi otomatis oleh trigger MySQL dari `followers`.
  */
 class PlatformAccountController extends Controller
 {
@@ -21,7 +20,7 @@ class PlatformAccountController extends Controller
         $model = PlatformRegistry::model($platform);
 
         return response()->json([
-            'data' => $model::where('influencer_id', $influencer->id)->get(),
+            'data' => $model::with('tier')->where('influencer_id', $influencer->id)->get(),
         ]);
     }
 
@@ -31,14 +30,14 @@ class PlatformAccountController extends Controller
         $data = $this->validated($request, $platform);
 
         $data['influencer_id'] = $influencer->id;
-        $data['tier']          = Metrics::tierFromFollowers($data['followers'] ?? 0);
         $data['created_by']    = $request->user()->id;
         $data['updated_by']    = $request->user()->id;
 
         $model = PlatformRegistry::model($platform);
         $account = $model::create($data);
 
-        return response()->json(['data' => $account], 201);
+        // Refresh agar `tier_id` hasil trigger MySQL ikut terbaca.
+        return response()->json(['data' => $account->fresh('tier')], 201);
     }
 
     public function update(Request $request, Influencer $influencer, string $platform, int $account)
@@ -48,14 +47,11 @@ class PlatformAccountController extends Controller
 
         $record = $model::where('influencer_id', $influencer->id)->findOrFail($account);
         $data = $this->validated($request, $platform, partial: true);
-
-        // tier selalu dihitung ulang dari followers (baru atau yang tersimpan).
-        $data['tier'] = Metrics::tierFromFollowers($data['followers'] ?? $record->followers);
         $data['updated_by'] = $request->user()->id;
 
         $record->update($data);
 
-        return response()->json(['data' => $record->fresh()]);
+        return response()->json(['data' => $record->fresh('tier')]);
     }
 
     public function destroy(Request $request, Influencer $influencer, string $platform, int $account)

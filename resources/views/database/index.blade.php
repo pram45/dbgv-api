@@ -188,8 +188,8 @@
                             {{ '@' . $c['username'] }}
                         </a>
                     </td>
-                    <td>{{ number_format($c['followers']) }}</td>
-                    <td><span class="db-tier {{ strtolower($c['tier']) }}">{{ $c['tier'] }}</span></td>
+                    <td>{{ $c['followers'] !== null ? number_format($c['followers']) : '-' }}</td>
+                    <td><span class="db-tier {{ strtolower($c['tier'] ?: '') }}">{{ $c['tier'] ?: '-' }}</span></td>
                     <td>{{ $c['gender'] }}</td>
                     <td>{{ $c['category'] }}</td>
                     <td>{{ $c['location'] }}</td>

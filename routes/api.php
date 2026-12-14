@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\PlatformAccountController;
 use App\Http\Controllers\Api\RegionController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\UserController;
+use App\Models\Tier;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,8 +28,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('perm:user,update')->put('/users/{user}', [UserController::class, 'update']);
     Route::middleware('perm:user,delete')->delete('/users/{user}', [UserController::class, 'destroy']);
 
-    // --- Dashboard statistik ---
+    // --- Dashboard statistik & Master Tier ---
     Route::get('/stats/summary', [StatsController::class, 'summary']);
+    Route::get('/tiers', fn () => response()->json([
+        'data' => Tier::where('is_active', true)->orderBy('sort_order')->get(),
+    ]));
 
     // --- Wilayah ---
     Route::get('/regions', [RegionController::class, 'index']);
@@ -50,14 +54,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('perm:influencer,update')->put('/influencers/{influencer}', [InfluencerController::class, 'update']);
     Route::middleware('perm:influencer,delete')->delete('/influencers/{influencer}', [InfluencerController::class, 'destroy']);
 
-    // --- Data akun per platform (pola sama untuk 5 platform) ---
+    // --- Data akun per platform (data_x kanonik `x`, alias lama `twitter` tetap diterima) ---
     Route::prefix('/influencers/{influencer}/{platform}')
-        ->whereIn('platform', ['instagram', 'tiktok', 'twitter', 'thread', 'youtube'])
+        ->whereIn('platform', ['instagram', 'tiktok', 'x', 'twitter', 'thread', 'youtube'])
         ->group(function () {
             Route::get('/', [PlatformAccountController::class, 'index']);
-            // Nama permission = platform_data.* (lihat RbacSeeder & seed_rbac.sql).
-            Route::middleware('perm:platform_data,create')->post('/', [PlatformAccountController::class, 'store']);
-            Route::middleware('perm:platform_data,update')->put('/{account}', [PlatformAccountController::class, 'update']);
-            Route::middleware('perm:platform_data,delete')->delete('/{account}', [PlatformAccountController::class, 'destroy']);
+            // Nama permission = account.* (lihat script_database_clean.sql & RbacSeeder).
+            Route::middleware('perm:account,create')->post('/', [PlatformAccountController::class, 'store']);
+            Route::middleware('perm:account,update')->put('/{account}', [PlatformAccountController::class, 'update']);
+            Route::middleware('perm:account,delete')->delete('/{account}', [PlatformAccountController::class, 'destroy']);
         });
 });

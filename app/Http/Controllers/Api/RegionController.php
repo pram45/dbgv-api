@@ -10,11 +10,19 @@ class RegionController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Region::query()->orderBy('province')->orderBy('city');
+        $query = Region::query()->with('parent')->orderBy('type')->orderBy('name');
+
+        if ($type = $request->query('type')) {
+            $query->where('type', $type);
+        }
+
+        if ($request->filled('parent_id')) {
+            $query->where('parent_id', $request->integer('parent_id'));
+        }
 
         if ($q = $request->query('q')) {
-            $query->where(fn ($w) => $w->where('city', 'like', "%{$q}%")
-                                       ->orWhere('province', 'like', "%{$q}%"));
+            $escaped = addcslashes($q, '%_\\');
+            $query->where('name', 'like', "%{$escaped}%");
         }
 
         return response()->json(['data' => $query->get()]);
@@ -23,29 +31,35 @@ class RegionController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'city'     => ['nullable', 'string', 'max:100'],
-            'province' => ['nullable', 'string', 'max:100'],
-            'country'  => ['nullable', 'string', 'max:100'],
+            'parent_id' => ['nullable', 'integer', 'exists:region,id'],
+            'name'      => ['required', 'string', 'max:100'],
+            'type'      => ['required', 'in:country,province,kota,kabupaten'],
         ]);
 
-        return response()->json(['data' => Region::create($data)], 201);
+        return response()->json(['data' => Region::create($data)->load('parent')], 201);
     }
 
     public function update(Request $request, Region $region)
     {
         $data = $request->validate([
-            'city'     => ['sometimes', 'nullable', 'string', 'max:100'],
-            'province' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'country'  => ['sometimes', 'string', 'max:100'],
+            'parent_id' => ['sometimes', 'nullable', 'integer', 'exists:region,id'],
+            'name'      => ['sometimes', 'string', 'max:100'],
+            'type'      => ['sometimes', 'in:country,province,kota,kabupaten'],
         ]);
 
         $region->update($data);
 
-        return response()->json(['data' => $region->fresh()]);
+        return response()->json(['data' => $region->fresh('parent')]);
     }
 
     public function destroy(Region $region)
     {
+        if ($region->children()->exists()) {
+            return response()->json([
+                'message' => 'Wilayah masih memiliki sub-wilayah, hapus turunannya dulu.',
+            ], 409);
+        }
+
         // FK influencers.region_id = ON DELETE SET NULL, jadi hapus aman.
         $region->delete();
 

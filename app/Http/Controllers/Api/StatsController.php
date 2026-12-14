@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Influencer;
 use App\Models\MasterCategory;
 use App\Models\Region;
+use App\Models\Tier;
 use App\Support\PlatformRegistry;
 use Illuminate\Support\Facades\DB;
 
-/** Fase 5: agregat untuk dashboard. */
+/** Agregat statistik untuk dashboard. */
 class StatsController extends Controller
 {
     public function summary()
@@ -48,7 +49,7 @@ class StatsController extends Controller
         return $out;
     }
 
-    /** Distribusi tier dari seluruh akun lintas platform. */
+    /** Distribusi tier dari seluruh akun lintas platform (berdasarkan `tiers` + `tier_id`). */
     private function perTier(): array
     {
         $counts = [];
@@ -56,22 +57,26 @@ class StatsController extends Controller
         foreach (PlatformRegistry::keys() as $platform) {
             $model = PlatformRegistry::model($platform);
             $rows = $model::query()
-                ->selectRaw('tier, COUNT(*) as total')
-                ->whereNotNull('tier')
-                ->groupBy('tier')
-                ->pluck('total', 'tier');
+                ->selectRaw('tier_id, COUNT(*) as total')
+                ->whereNotNull('tier_id')
+                ->groupBy('tier_id')
+                ->pluck('total', 'tier_id');
 
-            foreach ($rows as $tier => $total) {
-                $counts[$tier] = ($counts[$tier] ?? 0) + (int) $total;
+            foreach ($rows as $tierId => $total) {
+                $counts[$tierId] = ($counts[$tierId] ?? 0) + (int) $total;
             }
         }
 
-        // Urutkan dari tier terbesar.
-        $order = ['Mega', 'Macro', 'Mid-tier', 'Micro', 'Nano'];
+        $tiers = Tier::where('is_active', true)->orderByDesc('min_followers')->get();
         $out = [];
-        foreach ($order as $tier) {
-            if (isset($counts[$tier])) {
-                $out[] = ['tier' => $tier, 'total' => $counts[$tier]];
+        foreach ($tiers as $tier) {
+            if (isset($counts[$tier->id])) {
+                $out[] = [
+                    'id'    => $tier->id,
+                    'code'  => $tier->code,
+                    'tier'  => $tier->name,
+                    'total' => $counts[$tier->id],
+                ];
             }
         }
 

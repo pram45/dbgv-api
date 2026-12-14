@@ -46,6 +46,7 @@
                         <option value="">— Pilih —</option>
                         <option value="L" @selected(old('gender') === 'L')>Laki-laki</option>
                         <option value="P" @selected(old('gender') === 'P')>Perempuan</option>
+                        <option value="Other" @selected(old('gender') === 'Other')>Non-perorangan / Company</option>
                     </select>
                     @error('gender') <span style="color:#c0392b;font-size:13px;">{{ $message }}</span> @enderror
                 </label>

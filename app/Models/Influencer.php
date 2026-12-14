@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Influencer extends Model
@@ -31,7 +32,7 @@ class Influencer extends Model
         return $this->belongsTo(Region::class);
     }
 
-    /** Kategori (many-to-many, hanya relasi yang belum di-soft delete). */
+    /** Kategori lintas platform (many-to-many, hanya relasi yang belum di-soft delete). */
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(
@@ -39,31 +40,43 @@ class Influencer extends Model
             'influencer_categories',
             'influencer_id',
             'category_id'
-        )->wherePivotNull('deleted_at')->withTimestamps();
+        )->withPivot('platform')->wherePivotNull('deleted_at')->withTimestamps();
+    }
+
+    /** Kategori khusus satu platform (instagram|tiktok|youtube|thread|x). */
+    public function categoriesForPlatform(string $platform): BelongsToMany
+    {
+        return $this->categories()->wherePivot('platform', $platform);
     }
 
     /** Akun per platform. */
-    public function instagram(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function instagram(): HasMany
     {
         return $this->hasMany(InstagramAccount::class);
     }
 
-    public function tiktok(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function tiktok(): HasMany
     {
         return $this->hasMany(TiktokAccount::class);
     }
 
-    public function twitter(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function x(): HasMany
     {
         return $this->hasMany(TwitterAccount::class);
     }
 
-    public function thread(): \Illuminate\Database\Eloquent\Relations\HasMany
+    /** Alias relasi lama ke tabel data_x. */
+    public function twitter(): HasMany
+    {
+        return $this->x();
+    }
+
+    public function thread(): HasMany
     {
         return $this->hasMany(ThreadAccount::class);
     }
 
-    public function youtube(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function youtube(): HasMany
     {
         return $this->hasMany(YoutubeAccount::class);
     }

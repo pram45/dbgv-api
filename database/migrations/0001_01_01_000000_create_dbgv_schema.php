@@ -15,20 +15,25 @@ return new class extends Migration
     {
         $sql = File::get(database_path('sql/script_database_clean.sql'));
 
-        // Buang pernyataan CREATE DATABASE/USE beserta lanjutannya sampai ';'.
-        // (CREATE DATABASE multi-baris — karakter set & collate ikut terbuang.)
+        // Buang pernyataan CREATE DATABASE/USE serta direktif DELIMITER (khusus CLI mysql).
         $sql = preg_replace('/^\s*CREATE\s+DATABASE\b.*?;/mis', '', $sql);
         $sql = preg_replace('/^\s*USE\s+`?\w+`?\s*;/mi', '', $sql);
+        $sql = preg_replace('/^\s*DELIMITER\s+\S+\s*$/mi', '', $sql);
+        $sql = str_replace('$$', ';', $sql);
 
         DB::unprepared($sql);
     }
 
     public function down(): void
     {
+        foreach (['v_kol_ringkas', 'v_kol_tiktok', 'v_kol_instagram'] as $view) {
+            DB::statement("DROP VIEW IF EXISTS `{$view}`");
+        }
+
         DB::statement('SET FOREIGN_KEY_CHECKS = 0');
         foreach ([
-            'data_instagram', 'data_tiktok', 'data_twitter', 'data_thread', 'data_youtube',
-            'influencer_categories', 'master_categories', 'influencers', 'region',
+            'data_instagram', 'data_tiktok', 'data_x', 'data_twitter', 'data_thread', 'data_youtube',
+            'tiers', 'influencer_categories', 'master_categories', 'influencers', 'region',
             'role_permissions', 'users', 'permissions', 'roles',
         ] as $table) {
             DB::statement("DROP TABLE IF EXISTS `{$table}`");

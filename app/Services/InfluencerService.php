@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Influencer;
+use App\Models\MasterCategory;
 use App\Support\PlatformRegistry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -14,13 +15,13 @@ class InfluencerService
 
     public function list(array $filters)
     {
-        $query = Influencer::query()->with(['region', 'categories']);
+        $query = Influencer::query()->with(['region.parent', 'categories']);
 
         if (! empty($filters['q'])) {
-            $q = $filters['q'];
-            $query->where(function ($w) use ($q) {
-                $w->where('nama', 'like', "%{$q}%")
-                  ->orWhere('cp_nama', 'like', "%{$q}%");
+            $escaped = addcslashes($filters['q'], '%_\\');
+            $query->where(function ($w) use ($escaped) {
+                $w->where('nama', 'like', "%{$escaped}%")
+                  ->orWhere('cp_nama', 'like', "%{$escaped}%");
             });
         }
 
@@ -35,18 +36,22 @@ class InfluencerService
         }
 
         // Filter lintas platform: influencer yang punya akun di platform tsb,
-        // opsional dengan tier tertentu. Tier tanpa platform dicari ke semua platform.
+        // opsional dengan tier tertentu (lewat relasi tiers). Tier tanpa platform dicari ke semua platform.
         if (! empty($filters['platform']) && PlatformRegistry::exists($filters['platform'])) {
-            $platform = $filters['platform'];
+            $platform = PlatformRegistry::canonical($filters['platform']);
             $query->whereHas($platform, function ($a) use ($filters) {
                 if (! empty($filters['tier'])) {
-                    $a->where('tier', $filters['tier']);
+                    $tier = $filters['tier'];
+                    $a->whereHas('tier', fn ($t) => $t->where('name', $tier)->orWhere('code', $tier));
                 }
             });
         } elseif (! empty($filters['tier'])) {
             $tier = $filters['tier'];
             $query->where(fn ($w) => collect(PlatformRegistry::keys())
-                ->each(fn ($p) => $w->orWhereHas($p, fn ($a) => $a->where('tier', $tier))));
+                ->each(fn ($p) => $w->orWhereHas(
+                    $p,
+                    fn ($a) => $a->whereHas('tier', fn ($t) => $t->where('name', $tier)->orWhere('code', $tier))
+                )));
         }
 
         return $query->orderByDesc('id')->paginate($filters['limit'] ?? 20);
@@ -54,11 +59,11 @@ class InfluencerService
 
     public function detail(Influencer $influencer): array
     {
-        $influencer->load(['region', 'categories']);
+        $influencer->load(['region.parent', 'categories']);
 
         $accounts = [];
         foreach (PlatformRegistry::keys() as $platform) {
-            $accounts[$platform] = $influencer->{$platform}()->get()->toArray();
+            $accounts[$platform] = $influencer->{$platform}()->with('tier')->get()->toArray();
         }
 
         return [
@@ -71,7 +76,8 @@ class InfluencerService
     {
         return DB::transaction(function () use ($data, $userId) {
             $categories = $data['categories'] ?? [];
-            unset($data['categories']);
+            $categoryPlatform = PlatformRegistry::canonical($data['category_platform'] ?? $data['platform'] ?? 'instagram');
+            unset($data['categories'], $data['category_platform'], $data['platform']);
 
             $influencer = Influencer::create([
                 ...$data,
@@ -79,12 +85,11 @@ class InfluencerService
                 'updated_by' => $userId,
             ]);
 
-            if ($categories) {
-                $this->assertCategoriesAreLeaves($categories);
-                $influencer->categories()->sync($categories);
+            if (! empty($categories)) {
+                $this->syncCategories($influencer, $categories, $categoryPlatform, $userId);
             }
 
-            return $influencer->fresh(['region', 'categories']);
+            return $influencer->fresh(['region.parent', 'categories']);
         });
     }
 
@@ -92,19 +97,48 @@ class InfluencerService
     {
         return DB::transaction(function () use ($influencer, $data, $userId) {
             $categories = $data['categories'] ?? null;
-            unset($data['categories']);
+            $categoryPlatform = PlatformRegistry::canonical($data['category_platform'] ?? $data['platform'] ?? 'instagram');
+            unset($data['categories'], $data['category_platform'], $data['platform']);
 
             $influencer->fill($data);
             $influencer->updated_by = $userId;
             $influencer->save();
 
             if ($categories !== null) {
-                $this->assertCategoriesAreLeaves($categories);
-                $influencer->categories()->sync($categories);
+                $this->syncCategories($influencer, $categories, $categoryPlatform, $userId);
             }
 
-            return $influencer->fresh(['region', 'categories']);
+            return $influencer->fresh(['region.parent', 'categories']);
         });
+    }
+
+    /**
+     * Sinkronisasi kategori per platform (kolom `platform` wajib NOT NULL di `influencer_categories`).
+     * Mendukung list datar [id1, id2] untuk satu platform atau map ['instagram' => [id1], ...].
+     */
+    private function syncCategories(Influencer $influencer, array $categories, string $defaultPlatform, ?int $userId): void
+    {
+        $byPlatform = array_is_list($categories)
+            ? [$defaultPlatform => $categories]
+            : $categories;
+
+        foreach ($byPlatform as $platform => $ids) {
+            $canonical = PlatformRegistry::canonical((string) $platform);
+            $cleanIds = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+
+            if (! empty($cleanIds)) {
+                $this->assertCategoriesAreLeaves($cleanIds);
+            }
+
+            $influencer->categoriesForPlatform($canonical)->syncWithPivotValues(
+                $cleanIds,
+                [
+                    'platform'   => $canonical,
+                    'created_by' => $userId,
+                    'updated_by' => $userId,
+                ]
+            );
+        }
     }
 
     /**
@@ -113,7 +147,7 @@ class InfluencerService
      */
     private function assertCategoriesAreLeaves(array $categoryIds): void
     {
-        $invalid = \App\Models\MasterCategory::whereIn('id', $categoryIds)
+        $invalid = MasterCategory::whereIn('id', $categoryIds)
             ->whereHas('children')
             ->pluck('name');
 

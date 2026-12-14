@@ -19,7 +19,7 @@ php artisan migrate --seed     # buat 13 tabel + seed RBAC + data contoh
 php artisan serve              # http://localhost:8000
 ```
 
-Akun awal: **admin / Admin12345!** (super_admin). Ganti segera di produksi.
+Akun awal (setelah `RbacSeeder`): **superadmin / Admin12345!** (super_admin). Ganti segera di produksi.
 
 ## Struktur
 ```
@@ -64,24 +64,25 @@ Semua endpoint (kecuali login) butuh header `Authorization: Bearer <token>`.
 | GET | `/api/influencers` | login |
 | GET | `/api/influencers/{id}` | login |
 | POST/PUT/DELETE | `/api/influencers[/{id}]` | `influencer.create/update/delete` |
+| GET | `/api/tiers` | login |
 | GET | `/api/influencers/{id}/{platform}` | login |
-| POST/PUT/DELETE | `/api/influencers/{id}/{platform}[/{accId}]` | `platform_data.create/update/delete` |
+| POST/PUT/DELETE | `/api/influencers/{id}/{platform}[/{accId}]` | `account.create/update/delete` |
 
-`{platform}` = `instagram` | `tiktok` | `twitter` | `thread` | `youtube`
+`{platform}` = `instagram` | `tiktok` | `x` (`twitter` alias) | `thread` | `youtube`
 
-Filter list influencer: `q`, `gender` (L/P), `region_id`, `category_id`, `platform`, `tier`, `limit`.
+Filter list influencer: `q`, `gender` (L/P/Other), `region_id`, `category_id`, `platform`, `tier`, `limit`.
 
 ## Contoh
 ```bash
 TOKEN=$(curl -s -X POST localhost:8000/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"Admin12345!"}' | jq -r .token)
+  -d '{"username":"superadmin","password":"Admin12345!"}' | jq -r .token)
 
-# Influencer Instagram tier Mid-tier
-curl -s "localhost:8000/api/influencers?platform=instagram&tier=Mid-tier" \
+# Influencer Instagram tier Macro
+curl -s "localhost:8000/api/influencers?platform=instagram&tier=Macro" \
   -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json'
 
-# Tambah akun TikTok (tier otomatis dari followers)
+# Tambah akun TikTok (tier_id otomatis dari trigger MySQL berdasarkan followers)
 curl -s -X POST localhost:8000/api/influencers/1/tiktok \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"username":"alyaputri_tk","followers":560000,"er":4.2}'
@@ -99,5 +100,5 @@ CREATE DATABASE DBGV_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 Kredensial DB test diatur di `phpunit.xml`.
 
 ## RBAC
-4 role bawaan (seed): `super_admin` (20 permission), `admin` (16), `editor` (9), `viewer` (5).
+3 role bawaan (seed): `super_admin` (24 permission), `admin` (16), `user` (12).
 Middleware `perm:resource,action` memeriksa permission; `super_admin` otomatis lolos.

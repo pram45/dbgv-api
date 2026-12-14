@@ -9,26 +9,26 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Seed RBAC: roles, permissions, role_permissions, dan user admin.
+ * Seed RBAC: roles, permissions, role_permissions, dan user superadmin awal.
  * Idempoten — aman dijalankan ulang (updateOrCreate / sync).
  */
 class RbacSeeder extends Seeder
 {
-    /** resource => daftar action */
+    /** resource => daftar action (selaras dengan script_database_clean.sql) */
     private const RESOURCES = [
-        'influencer'    => ['create', 'read', 'update', 'delete'],
-        'category'      => ['create', 'read', 'update', 'delete'],
-        'region'        => ['create', 'read', 'update', 'delete'],
-        'platform_data' => ['create', 'read', 'update', 'delete'],
-        'user'          => ['create', 'read', 'update', 'delete'],
+        'influencer' => ['create', 'read', 'update', 'delete'],
+        'account'    => ['create', 'read', 'update', 'delete'],
+        'tier'       => ['create', 'read', 'update', 'delete'],
+        'category'   => ['create', 'read', 'update', 'delete'],
+        'user'       => ['create', 'read', 'update', 'delete'],
+        'role'       => ['create', 'read', 'update', 'delete'],
     ];
 
     /** role => [deskripsi, aturan permission] */
     private const ROLES = [
-        'super_admin' => ['Akses penuh termasuk manajemen user & role', '*'],
-        'admin'       => ['Kelola data influencer, kategori, dan wilayah', 'all_except_user'],
-        'editor'      => ['Input dan ubah data influencer', 'editor'],
-        'viewer'      => ['Hanya melihat data', 'read_only'],
+        'super_admin' => ['Akses penuh termasuk tambah/hapus akses user (kelola user & role)', '*'],
+        'admin'       => ['Kelola data KOL termasuk delete data; tanpa kelola user/role', 'data_full'],
+        'user'        => ['Input, update, view data; tidak boleh delete', 'data_no_delete'],
     ];
 
     public function run(): void
@@ -41,7 +41,7 @@ class RbacSeeder extends Seeder
                     [
                         'resource'    => $resource,
                         'action'      => $action,
-                        'description' => ucfirst($action).' '.str_replace('_', ' ', $resource),
+                        'description' => ucfirst($action).' '.$resource,
                     ]
                 );
             }
@@ -53,17 +53,17 @@ class RbacSeeder extends Seeder
             $role->permissions()->sync($this->permissionIdsFor($rule));
         }
 
-        // 3. User admin awal
+        // 3. User superadmin awal (mengganti placeholder hash dari SQL jika belum diganti)
         $superAdmin = Role::where('role_name', 'super_admin')->firstOrFail();
 
         User::updateOrCreate(
-            ['username' => 'admin'],
+            ['username' => 'superadmin'],
             [
-                'role_id'      => $superAdmin->id,
-                'email'        => 'admin@dbgv.test',
-                'password_hash'=> Hash::make('Admin12345!'),
-                'nama_lengkap' => 'Administrator',
-                'is_active'    => true,
+                'role_id'       => $superAdmin->id,
+                'email'         => 'admin@dbgv.local',
+                'password_hash' => Hash::make('Admin12345!'),
+                'nama_lengkap'  => 'Super Admin',
+                'is_active'     => true,
             ]
         );
     }
@@ -74,16 +74,12 @@ class RbacSeeder extends Seeder
         $all = Permission::query();
 
         $ids = match ($rule) {
-            '*'               => $all->pluck('id'),
-            'all_except_user' => $all->where('resource', '!=', 'user')->pluck('id'),
-            'editor'          => $all->where(fn ($q) => $q
-                                    ->where('action', 'read')
-                                    ->orWhere(fn ($w) => $w
-                                        ->whereIn('action', ['create', 'update'])
-                                        ->whereIn('resource', ['influencer', 'platform_data']))
-                                )->pluck('id'),
-            'read_only'       => $all->where('action', 'read')->pluck('id'),
-            default           => collect(),
+            '*'              => $all->pluck('id'),
+            'data_full'      => $all->whereIn('resource', ['influencer', 'account', 'tier', 'category'])->pluck('id'),
+            'data_no_delete' => $all->whereIn('resource', ['influencer', 'account', 'tier', 'category'])
+                                    ->whereIn('action', ['create', 'read', 'update'])
+                                    ->pluck('id'),
+            default          => collect(),
         };
 
         return $ids->all();

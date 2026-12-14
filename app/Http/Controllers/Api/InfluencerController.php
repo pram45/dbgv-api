@@ -18,10 +18,10 @@ class InfluencerController extends Controller
     {
         $data = $request->validate([
             'q'           => ['nullable', 'string', 'max:150'],
-            'gender'      => ['nullable', 'in:L,P'],
+            'gender'      => ['nullable', 'in:L,P,Other'],
             'region_id'   => ['nullable', 'integer', 'exists:region,id'],
             'category_id' => ['nullable', 'integer', 'exists:master_categories,id'],
-            'platform'    => ['nullable', 'string', Rule::in(PlatformRegistry::keys())],
+            'platform'    => ['nullable', 'string', Rule::in(PlatformRegistry::routeKeys())],
             'tier'        => ['nullable', 'string', Rule::in(Metrics::TIERS)],
             'limit'       => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -66,27 +66,33 @@ class InfluencerController extends Controller
         $filters['limit'] = 10000;
 
         $rows = $this->service->list($filters)->items();
+        collect($rows)->load([
+            'region.parent', 'categories',
+            'instagram.tier', 'tiktok.tier', 'x.tier', 'thread.tier', 'youtube.tier',
+        ]);
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
             fputs($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
-            fputcsv($out, ['ID', 'Nama', 'Gender', 'Kota', 'Provinsi', 'Kategori', 'Platform', 'Username', 'Followers', 'Tier', 'ER']);
+            fputcsv($out, ['ID', 'Nama', 'Gender', 'Kota/Kabupaten', 'Provinsi', 'Kategori', 'Platform', 'Username', 'Followers', 'Tier', 'ER']);
 
             foreach ($rows as $inf) {
-                $cats = $inf->categories->pluck('name')->implode('; ');
-                $accounts = collect(\App\Support\PlatformRegistry::keys())
-                    ->flatMap(fn ($p) => $inf->{$p}()->get()->map(fn ($a) => [$p, $a]));
+                $cats = $inf->categories->pluck('name')->unique()->implode('; ');
+                [$city, $province] = $this->regionLabels($inf->region);
+
+                $accounts = collect(PlatformRegistry::keys())
+                    ->flatMap(fn ($p) => $inf->{$p}->map(fn ($a) => [$p, $a]));
 
                 if ($accounts->isEmpty()) {
-                    fputcsv($out, [$inf->id, $inf->nama, $inf->gender, $inf->region?->city,
-                        $inf->region?->province, $cats, '', '', '', '', '']);
+                    fputcsv($out, [$inf->id, $inf->nama, $inf->gender, $city, $province, $cats, '', '', '', '', '']);
                     continue;
                 }
 
                 foreach ($accounts as [$platform, $a]) {
-                    fputcsv($out, [$inf->id, $inf->nama, $inf->gender, $inf->region?->city,
-                        $inf->region?->province, $cats, $platform, $a->username,
-                        $a->followers, $a->tier, $a->er]);
+                    fputcsv($out, [
+                        $inf->id, $inf->nama, $inf->gender, $city, $province, $cats,
+                        $platform, $a->username, $a->followers, $a->tier?->name, $a->er,
+                    ]);
                 }
             }
 
@@ -96,23 +102,37 @@ class InfluencerController extends Controller
         ]);
     }
 
+    private function regionLabels($region): array
+    {
+        if (! $region) {
+            return ['', ''];
+        }
+
+        return match ($region->type) {
+            'kota', 'kabupaten' => [$region->name, $region->parent?->name ?? ''],
+            'province'          => ['', $region->name],
+            default             => [$region->name, ''],
+        };
+    }
+
     private function validated(Request $request, bool $partial = false): array
     {
         $req = $partial ? 'sometimes' : 'required';
 
         return $request->validate([
-            'nama'             => [$req, 'string', 'max:150'],
-            'input_date'       => ['nullable', 'date'],
-            'tanggal_lahir'    => ['nullable', 'date', 'before:today'],
-            'gender'           => ['nullable', 'in:L,P'],
-            'region_id'        => ['nullable', 'integer', 'exists:region,id'],
-            'cp_nama'          => ['nullable', 'string', 'max:150'],
-            'cp_no_hp'         => ['nullable', 'string', 'max:50'],
-            'catatan_tambahan' => ['nullable', 'string'],
-            'sumber_data'      => ['nullable', 'string', 'max:100'],
-            'is_active'        => ['nullable', 'boolean'],
-            'categories'       => ['nullable', 'array'],
-            'categories.*'     => ['integer', 'exists:master_categories,id'],
+            'nama'              => [$req, 'string', 'max:150'],
+            'input_date'        => ['nullable', 'date'],
+            'tanggal_lahir'     => ['nullable', 'date', 'before:today'],
+            'gender'            => ['nullable', 'in:L,P,Other'],
+            'region_id'         => ['nullable', 'integer', 'exists:region,id'],
+            'cp_nama'           => ['nullable', 'string', 'max:150'],
+            'cp_no_hp'          => ['nullable', 'string', 'max:50'],
+            'catatan_tambahan'  => ['nullable', 'string'],
+            'sumber_data'       => ['nullable', 'string', 'max:100'],
+            'is_active'         => ['nullable', 'boolean'],
+            'category_platform' => ['nullable', 'string', Rule::in(PlatformRegistry::routeKeys())],
+            'categories'        => ['nullable', 'array'],
+            'categories.*'      => ['integer', 'exists:master_categories,id'],
         ]);
     }
 }

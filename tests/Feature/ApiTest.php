@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Uji aturan bisnis + RBAC pada API DBGV.
- * Jalan di MySQL (skema pakai CHECK/ENUM/generated column yang tidak ada di SQLite).
+ * Jalan di MySQL (skema pakai CHECK/ENUM/trigger/view yang tidak ada di SQLite).
  */
 class ApiTest extends TestCase
 {
@@ -26,8 +26,11 @@ class ApiTest extends TestCase
             Permission::where(fn ($q) => match ($roleName) {
                 // super_admin lewat cek role_name di EnsurePermission, permission tidak dipakai.
                 'super_admin' => $q,
-                // admin: semua kecuali manajemen user (mengikuti RbacSeeder).
-                'admin'       => $q->where('resource', '!=', 'user'),
+                // admin: full CRUD data (influencer, account, tier, category); tanpa user/role.
+                'admin'       => $q->whereIn('resource', ['influencer', 'account', 'tier', 'category']),
+                // user: create/read/update data; tanpa delete & tanpa user/role.
+                'user'        => $q->whereIn('resource', ['influencer', 'account', 'tier', 'category'])
+                                   ->whereIn('action', ['create', 'read', 'update']),
                 default       => $q->where('action', 'read'),
             })->pluck('id')->all()
         );
@@ -42,13 +45,12 @@ class ApiTest extends TestCase
 
     private function seedPermissions(): void
     {
-        foreach (['influencer', 'category', 'region', 'platform_data', 'user'] as $resource) {
+        foreach (['influencer', 'account', 'tier', 'category', 'region', 'user', 'role'] as $resource) {
             foreach (['create', 'read', 'update', 'delete'] as $action) {
-                Permission::create([
-                    'permission_code' => "{$resource}.{$action}",
-                    'resource'        => $resource,
-                    'action'          => $action,
-                ]);
+                Permission::firstOrCreate(
+                    ['permission_code' => "{$resource}.{$action}"],
+                    ['resource' => $resource, 'action' => $action]
+                );
             }
         }
     }
@@ -80,8 +82,7 @@ class ApiTest extends TestCase
     /**
      * Regresi: tanpa header Accept: application/json, Laravel 13 sempat
      * melempar RouteNotFoundException dari route('login') sehingga balasannya
-     * 500, bukan 401. Frontend mengirim Accept: application/json, tapi browser
-     * biasa / curl tidak -- dan token yang kedaluwarsa harus tetap 401.
+     * 500, bukan 401.
      */
     public function test_tanpa_accept_json_tetap_401_bukan_500(): void
     {
@@ -90,11 +91,6 @@ class ApiTest extends TestCase
             ->assertStatus(401);
     }
 
-    /**
-     * Login harus dibatasi supaya tidak bisa di-brute-force.
-     * Username unik per test supaya limiter (per username+IP) tidak bocor
-     * ke test lain dalam proses yang sama.
-     */
     public function test_login_dibatasi_setelah_lima_percobaan(): void
     {
         $payload = ['username' => 'throttle_probe', 'password' => 'salah'];
@@ -114,6 +110,17 @@ class ApiTest extends TestCase
         $this->actingAs($user)->getJson('/api/influencers')->assertOk();
 
         $this->actingAs($user)->postJson('/api/influencers', ['nama' => 'X'])
+            ->assertStatus(403);
+    }
+
+    public function test_user_tidak_bisa_menghapus_influencer(): void
+    {
+        $this->seedPermissions();
+        $user = $this->makeUser('user');
+        $influencer = Influencer::create(['nama' => 'Test User Role']);
+
+        $this->actingAs($user)
+            ->deleteJson("/api/influencers/{$influencer->id}")
             ->assertStatus(403);
     }
 
@@ -165,14 +172,15 @@ class ApiTest extends TestCase
 
         $category = MasterCategory::create(['name' => 'Beauty']);
         $influencer = Influencer::create(['nama' => 'Alya']);
-        $influencer->categories()->sync([$category->id]);
+        $influencer->categoriesForPlatform('instagram')
+            ->syncWithPivotValues([$category->id], ['platform' => 'instagram']);
 
         $this->actingAs($user)
             ->deleteJson("/api/categories/{$category->id}")
             ->assertStatus(409);
     }
 
-    public function test_tier_dihitung_otomatis_dari_followers(): void
+    public function test_tier_dihitung_otomatis_dari_followers_lewat_trigger(): void
     {
         $this->seedPermissions();
         $user = $this->makeUser('super_admin');
@@ -185,7 +193,7 @@ class ApiTest extends TestCase
                 'followers' => 342000,
             ])
             ->assertStatus(201)
-            ->assertJsonPath('data.tier', 'Mid-tier');
+            ->assertJsonPath('data.tier.name', 'Macro');
 
         $this->actingAs($user)
             ->postJson("/api/influencers/{$influencer->id}/instagram", [
@@ -193,7 +201,16 @@ class ApiTest extends TestCase
                 'followers' => 1_200_000,
             ])
             ->assertStatus(201)
-            ->assertJsonPath('data.tier', 'Mega');
+            ->assertJsonPath('data.tier.name', 'Mega');
+
+        // Pastikan tabel data_x bekerja lewat endpoint /x dan alias /twitter.
+        $this->actingAs($user)
+            ->postJson("/api/influencers/{$influencer->id}/x", [
+                'username'  => 'fajar_x',
+                'followers' => 50_000,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.tier.name', 'Micro');
     }
 
     public function test_er_diluar_rentang_ditolak(): void
@@ -251,14 +268,14 @@ class ApiTest extends TestCase
 
         $influencer = Influencer::create(['nama' => 'Admin Test']);
 
-        // Permission di route = platform_data.* (bukan platform.*).
+        // Permission di route = account.*
         $buat = $this->actingAs($user)
             ->postJson("/api/influencers/{$influencer->id}/tiktok", [
                 'username'  => 'admin_test_tk',
-                'followers' => 120_000,
+                'followers' => 5_000,
             ])
             ->assertStatus(201)
-            ->assertJsonPath('data.tier', 'Mid-tier');
+            ->assertJsonPath('data.tier.name', 'Nano');
 
         $accountId = $buat->json('data.id');
 
@@ -267,7 +284,7 @@ class ApiTest extends TestCase
                 'followers' => 600_000,
             ])
             ->assertOk()
-            ->assertJsonPath('data.tier', 'Macro');
+            ->assertJsonPath('data.tier.name', 'Macro');
 
         $this->actingAs($user)
             ->deleteJson("/api/influencers/{$influencer->id}/tiktok/{$accountId}")
@@ -280,10 +297,10 @@ class ApiTest extends TestCase
         $user = $this->makeUser('super_admin');
 
         $ig = Influencer::create(['nama' => 'Hanya Instagram']);
-        $ig->instagram()->create(['username' => 'tier_ig', 'followers' => 2_000_000, 'tier' => 'Mega']);
+        $ig->instagram()->create(['username' => 'tier_ig', 'followers' => 2_000_000]);
 
         $tt = Influencer::create(['nama' => 'Hanya TikTok']);
-        $tt->tiktok()->create(['username' => 'tier_tt', 'followers' => 1_500_000, 'tier' => 'Mega']);
+        $tt->tiktok()->create(['username' => 'tier_tt', 'followers' => 1_500_000]);
 
         // Influencer tanpa akun platform tidak boleh ikut.
         Influencer::create(['nama' => 'Tanpa Akun']);
@@ -304,11 +321,11 @@ class ApiTest extends TestCase
         $user = $this->makeUser('super_admin');
 
         $a = Influencer::create(['nama' => 'IG Mega TT Kecil']);
-        $a->instagram()->create(['username' => 'komb_ig', 'followers' => 2_000_000, 'tier' => 'Mega']);
-        $a->tiktok()->create(['username' => 'komb_tt', 'followers' => 5_000, 'tier' => 'Micro']);
+        $a->instagram()->create(['username' => 'komb_ig', 'followers' => 2_000_000]);
+        $a->tiktok()->create(['username' => 'komb_tt', 'followers' => 5_000]);
 
         $b = Influencer::create(['nama' => 'TT Mega']);
-        $b->tiktok()->create(['username' => 'komb_tt2', 'followers' => 2_000_000, 'tier' => 'Mega']);
+        $b->tiktok()->create(['username' => 'komb_tt2', 'followers' => 2_000_000]);
 
         // Kombinasi platform + tier = DAN: IG yang Meganya.
         $this->actingAs($user)
@@ -317,9 +334,9 @@ class ApiTest extends TestCase
             ->assertJsonPath('total', 1)
             ->assertJsonPath('data.0.nama', 'IG Mega TT Kecil');
 
-        // IG + Micro: si Komb tidak ada (IG-nya Mega), hasil 0.
+        // IG + Nano: si Komb tidak ada (IG-nya Mega), hasil 0.
         $this->actingAs($user)
-            ->getJson('/api/influencers?platform=instagram&tier=Micro')
+            ->getJson('/api/influencers?platform=instagram&tier=Nano')
             ->assertOk()
             ->assertJsonPath('total', 0);
     }

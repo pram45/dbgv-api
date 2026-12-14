@@ -4,32 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Models\Influencer;
 use App\Models\InstagramAccount;
-use App\Models\Region;
 use App\Models\ThreadAccount;
 use App\Models\TiktokAccount;
 use App\Models\TwitterAccount;
 use App\Models\YoutubeAccount;
+use App\Support\Metrics;
 use Illuminate\View\View;
 
 /**
  * Halaman Database (tampilan Blade GridVoice) yang membaca langsung dari DB dbgv.
- *
- * Menggantikan blok @php $creators hardcode di resources/views/database/index.blade.php.
  * Satu baris view = satu akun platform, bukan satu orang.
- * Paginasi server-side: 50 influencer per halaman (?page=N), total 2.600 orang = 52 halaman.
  */
 class DatabaseController extends Controller
 {
     public function index(): View
     {
         $influencers = Influencer::with([
-                'region',
+                'region.parent',
                 'categories.parent',
-                'instagram',
-                'tiktok',
-                'youtube',
-                'thread',
-                'twitter',
+                'instagram.tier',
+                'tiktok.tier',
+                'youtube.tier',
+                'thread.tier',
+                'x.tier',
             ])
             ->where('is_active', true)
             ->orderBy('nama')
@@ -39,7 +36,6 @@ class DatabaseController extends Controller
         $creators = [];
 
         foreach ($influencers as $inf) {
-            [$cat1, $cat2] = $this->categoryPair($inf->categories);
             $location = $this->locationName($inf->region);
             $gender = $this->genderLabel($inf->gender);
             $birth = $inf->tanggal_lahir ? $inf->tanggal_lahir->format('d-m-Y') : '';
@@ -48,39 +44,51 @@ class DatabaseController extends Controller
             $inputDate = $inf->input_date ? $inf->input_date->format('d-m-Y') : '';
 
             $platforms = [
-                'Instagram' => $inf->instagram,
-                'TikTok'    => $inf->tiktok,
-                'Youtube'   => $inf->youtube,
-                'Threads'   => $inf->thread,
-                'X'         => $inf->twitter,
+                'Instagram' => ['key' => 'instagram', 'accounts' => $inf->instagram],
+                'TikTok'    => ['key' => 'tiktok',    'accounts' => $inf->tiktok],
+                'Youtube'   => ['key' => 'youtube',   'accounts' => $inf->youtube],
+                'Threads'   => ['key' => 'thread',    'accounts' => $inf->thread],
+                'X'         => ['key' => 'x',         'accounts' => $inf->x],
             ];
 
             $present = [];
-            foreach ($platforms as $label => $accounts) {
-                if ($accounts->isNotEmpty()) {
+            foreach ($platforms as $label => $info) {
+                if ($info['accounts']->isNotEmpty()) {
                     $present[] = $label;
                 }
             }
 
-            foreach ($platforms as $label => $accounts) {
-                foreach ($accounts as $acc) {
+            foreach ($platforms as $label => $info) {
+                $platformCats = $inf->categories
+                    ->filter(fn ($cat) => ($cat->pivot?->platform ?? null) === $info['key'])
+                    ->values();
+
+                if ($platformCats->isEmpty()) {
+                    $platformCats = $inf->categories->values();
+                }
+
+                [$cat1, $cat2] = $this->categoryPair($platformCats);
+
+                foreach ($info['accounts'] as $acc) {
                     if (! $acc->is_active) {
                         continue;
                     }
 
                     $others = array_values(array_filter($present, fn ($p) => $p !== $label));
+                    $followers = $acc->followers !== null ? (int) $acc->followers : null;
+                    $tierName = $acc->tier?->name ?? ($followers !== null ? (Metrics::tierFromFollowers($followers) ?? '') : '');
 
                     $creators[] = [
                         'name'        => $inf->nama,
                         'platform'    => $label, // ejaan persis seperti view: 'Youtube', bukan 'YouTube'
                         'username'    => $acc->username,
-                        'url'         => $acc->link, // di DB namanya `link`, bukan `url`
-                        'link'        => $acc->link, // view juga membaca $creator['link'] (baris 159) — 11 Des 2026
-                        'followers'   => (int) $acc->followers,
+                        'url'         => $acc->link,
+                        'link'        => $acc->link,
+                        'followers'   => $followers,
                         'gender'      => $gender,
                         'location'    => $location,
                         'update'      => $update,
-                        'input_date'  => $inputDate, // view juga membaca $creator['input_date'] (baris 164) — 11 Des 2026
+                        'input_date'  => $inputDate,
                         'birth'       => $birth,
                         'age'         => $age,
                         'er'          => $this->erLabel($acc->er),
@@ -90,24 +98,21 @@ class DatabaseController extends Controller
                         'cat2_main'   => $cat2['main'],
                         'cat2_sub'    => $cat2['sub'],
                         'cp'          => $inf->cp_nama ?? '',
-                        'phone'       => $inf->cp_no_hp ?? '', // view membaca $c['phone'], bukan 'cp_phone' — 11 Des 2026
-                        'cp_phone'    => $inf->cp_no_hp ?? '', // kunci lama, dipertahankan bila ada JS lain yang memakai
+                        'phone'       => $inf->cp_no_hp ?? '',
+                        'cp_phone'    => $inf->cp_no_hp ?? '',
                         'note'        => $inf->catatan_tambahan ?: ($acc->catatan ?? ''),
                         'source'      => $inf->sumber_data ?? '',
                         'relation'    => $others[0] ?? '',
-                        'relation_id' => 'INF-'.$inf->id, // pengelompok akun satu orang untuk switcher modal
-                        'rate'        => '', // TIDAK ADA di DB — view akan menampilkan kosong. Jangan diisi tebakan.
-                        'rate_note'   => '', // view membaca $c['rate_note'] (data-rate-note); TIDAK ADA kolomnya di DB — 11 Des 2026
+                        'relation_id' => 'INF-'.$inf->id,
+                        'rate'        => '',
+                        'rate_note'   => '',
                         'ratecard'    => $this->ratecard($label, $acc),
-                        'tier'        => $this->tierLabel((int) $acc->followers),
+                        'tier'        => $tierName,
                     ];
                 }
             }
         }
 
-        // Total untuk kartu ringkasan — dihitung dari seluruh DB, bukan dari halaman ini saja.
-        // 'total' = orang (influencer aktif); per platform = jumlah AKUN aktif
-        // (satu orang bisa punya 2 akun, jadi jumlah kartu platform bisa melebihi total orang).
         $totals = [
             'total'     => Influencer::where('is_active', true)->count(),
             'instagram' => InstagramAccount::where('is_active', true)->count(),
@@ -119,7 +124,7 @@ class DatabaseController extends Controller
 
         return view('database.index', [
             'creators'    => $creators,
-            'influencers' => $influencers, // LengthAwarePaginator, untuk {{ $influencers->links() }}
+            'influencers' => $influencers,
             'totals'      => $totals,
         ]);
     }
@@ -141,27 +146,19 @@ class DatabaseController extends Controller
     }
 
     /**
-     * Lokasi, format dari Pras 11 Des 2026: "Nama Kota/Kab, Nama Provinsi"
-     * contoh: "Kota Bandung, Jawa Barat".
-     * Skema live: region punya `name` ("Kota Bandung") dan `parent_id` ke provinsi.
-     * Bila region_id menunjuk provinsi, tampilkan nama provinsinya saja.
-     * Bila menunjuk negara, tampilkan nama negara saja.
-     * Jangan tambahkan awalan "Kota"/"Kabupaten" dari kolom `type` — `name` sudah membawanya.
+     * Lokasi: "Nama Kota/Kab, Nama Provinsi" (contoh: "Kota Bandung, Jawa Barat").
      */
     private function locationName($region): string
     {
         if (! $region) {
             return '';
         }
-        if (! empty($region->name)) {
-            $parent = ! empty($region->parent_id) ? Region::find($region->parent_id) : null;
-            if ($parent && ! empty($parent->name) && $parent->name !== 'Indonesia') {
-                return $region->name.', '.$parent->name;
-            }
-            return $region->name;
+
+        if (in_array($region->type, ['kota', 'kabupaten'], true) && $region->parent && $region->parent->name !== 'Indonesia') {
+            return $region->name.', '.$region->parent->name;
         }
-        // Fallback model GitHub lama (city/province/country).
-        return $region->city ?: ($region->province ?: ($region->country ?? ''));
+
+        return $region->name ?? '';
     }
 
     private function genderLabel($gender): string
@@ -172,31 +169,19 @@ class DatabaseController extends Controller
         if (in_array($gender, ['P', 'Female', 'female'], true)) {
             return 'Female';
         }
-        return ''; // 'Other' / kosong: view hanya punya filter Male/Female
+        if (in_array($gender, ['Other', 'other', 'Company', 'company'], true)) {
+            return 'Company';
+        }
+        return '';
     }
 
-    /** ER di DB adalah float dalam satuan persen (0,63 berarti 0,63%). Dikonfirmasi Pras 11 Des 2026. */
+    /** ER di DB adalah float dalam satuan persen (0.63 berarti 0.63%). */
     private function erLabel($er): string
     {
         if ($er === null || $er === '') {
             return '';
         }
         return number_format((float) $er, 2).'%';
-    }
-
-    /** Tier dihitung dari followers dengan rumus view (4 tingkat). Kolom `tier` di DB sengaja tidak dipakai di sini. */
-    private function tierLabel(int $followers): string
-    {
-        if ($followers < 10000) {
-            return 'Nano';
-        }
-        if ($followers < 100000) {
-            return 'Micro';
-        }
-        if ($followers < 1000000) {
-            return 'Macro';
-        }
-        return 'Mega';
     }
 
     /** Ratecard: kolom `rate_*` di tiap tabel akun, dipetakan ke label yang dipakai view. */
@@ -215,15 +200,14 @@ class DatabaseController extends Controller
             'TikTok' => [
                 'Video'          => $acc->rate_video_tiktok,
                 'Yellow Cart'    => $acc->rate_video_yellow_cart,
+                'Carousel'       => $acc->rate_carousel_post,
                 'Owning'         => $acc->rate_owning,
                 'Tag Collab'     => $acc->rate_tag_collab,
                 'Live Stream'    => $acc->rate_live_stream,
                 'Live Exclusive' => $acc->rate_live_exclusive,
                 'Ads Boost'      => $acc->rate_boost_ads,
-                // 'Carousel' TIDAK ADA di data_tiktok — sengaja tidak dimasukkan.
             ],
             'Youtube' => [
-                // Dikonfirmasi Pras + GitHub main 11 Des 2026: hanya 4 kolom rate YT.
                 'Long Video'     => $acc->rate_video_long,
                 'Short Video'    => $acc->rate_video_shorts,
                 'Community'      => $acc->rate_community_tab,
@@ -235,7 +219,6 @@ class DatabaseController extends Controller
                 'Photo'           => $acc->rate_photo_post,
                 'Video'           => $acc->rate_video_post,
                 'Carousel'        => $acc->rate_carousel_post,
-                // 'Ads Boost' TIDAK ADA di data_thread.
             ],
             'X' => [
                 '1x Thread'       => $acc->rate_1x_thread,
@@ -243,15 +226,10 @@ class DatabaseController extends Controller
                 'Photo'           => $acc->rate_text_photo,
                 'Video'           => $acc->rate_text_video,
                 'Carousel'        => $acc->rate_carousel_post,
-                // 'Ads Boost' TIDAK ADA di data_twitter.
-                // PERHATIAN 11 Des 2026: tabel di DB live bernama `data_x`, bukan `data_twitter`
-                // (model + skema repo memakai `data_twitter`). Bila kolom data_x cocok, ubah
-                // `TwitterAccount::$table` menjadi 'data_x' — kalau tidak, /database error 1146.
             ],
             default => [],
         };
 
-        // Buang yang null supaya JS tidak menampilkan "Rp NaN".
         return array_filter($map, fn ($v) => $v !== null && $v !== '');
     }
 }
