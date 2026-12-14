@@ -1,65 +1,86 @@
--- --------------------------------------------------------------------
--- DBGV : Seed RBAC (roles, permissions, role_permissions) + user superadmin
--- Jalankan SETELAH script_database_clean.sql (idempoten).
--- --------------------------------------------------------------------
+-- Seed RBAC kanonis: 4 roles, 20 permissions (5 resource x 4 action), role_permissions.
+-- Selaras dengan RbacSeeder.php dan middleware perm:<resource>,<action> di routes/api.php.
+-- Untuk database KOSONG setelah script_database_clean.sql.
+-- Database yang sudah berisi data: pakai RbacSeeder + rbac_cleanup_20261214.sql, bukan file ini.
 
-USE dbgv;
+INSERT INTO `roles` (`id`, `role_name`, `description`) VALUES
+(1, 'super_admin', 'Akses penuh termasuk manajemen user & role'),
+(2, 'admin', 'Kelola data influencer, kategori, dan wilayah'),
+(3, 'editor', 'Input dan ubah data influencer'),
+(4, 'viewer', 'Hanya melihat data')
+ON DUPLICATE KEY UPDATE `description` = VALUES(`description`);
 
-INSERT INTO roles (role_name, description) VALUES
-  ('super_admin', 'Akses penuh termasuk tambah/hapus akses user (kelola user & role)'),
-  ('admin',       'Kelola data KOL termasuk delete data; tanpa kelola user/role'),
-  ('user',        'Input, update, view data; tidak boleh delete')
-ON DUPLICATE KEY UPDATE description = VALUES(description);
+INSERT INTO `permissions` (`id`, `permission_code`, `resource`, `action`, `description`) VALUES
+(1, 'influencer.create', 'influencer', 'create', 'Create influencer'),
+(2, 'influencer.read', 'influencer', 'read', 'Read influencer'),
+(3, 'influencer.update', 'influencer', 'update', 'Update influencer'),
+(4, 'influencer.delete', 'influencer', 'delete', 'Delete influencer'),
+(5, 'category.create', 'category', 'create', 'Create category'),
+(6, 'category.read', 'category', 'read', 'Read category'),
+(7, 'category.update', 'category', 'update', 'Update category'),
+(8, 'category.delete', 'category', 'delete', 'Delete category'),
+(9, 'region.create', 'region', 'create', 'Create region'),
+(10, 'region.read', 'region', 'read', 'Read region'),
+(11, 'region.update', 'region', 'update', 'Update region'),
+(12, 'region.delete', 'region', 'delete', 'Delete region'),
+(13, 'platform_data.create', 'platform_data', 'create', 'Create platform data'),
+(14, 'platform_data.read', 'platform_data', 'read', 'Read platform data'),
+(15, 'platform_data.update', 'platform_data', 'update', 'Update platform data'),
+(16, 'platform_data.delete', 'platform_data', 'delete', 'Delete platform data'),
+(17, 'user.create', 'user', 'create', 'Create user'),
+(18, 'user.read', 'user', 'read', 'Read user'),
+(19, 'user.update', 'user', 'update', 'Update user'),
+(20, 'user.delete', 'user', 'delete', 'Delete user')
+ON DUPLICATE KEY UPDATE `resource` = VALUES(`resource`), `action` = VALUES(`action`), `description` = VALUES(`description`);
 
-INSERT INTO permissions (permission_code, resource, action, description) VALUES
-  ('influencer.create','influencer','create','Tambah influencer'),
-  ('influencer.read',  'influencer','read',  'Lihat influencer'),
-  ('influencer.update','influencer','update','Ubah influencer'),
-  ('influencer.delete','influencer','delete','Hapus influencer'),
-  ('account.create',   'account','create',   'Tambah data akun platform'),
-  ('account.read',     'account','read',     'Lihat data akun platform'),
-  ('account.update',   'account','update',   'Ubah data akun platform'),
-  ('account.delete',   'account','delete',   'Hapus data akun platform'),
-  ('tier.create',      'tier','create',      'Tambah master tier'),
-  ('tier.read',        'tier','read',        'Lihat master tier'),
-  ('tier.update',      'tier','update',      'Ubah master tier'),
-  ('tier.delete',      'tier','delete',      'Hapus master tier'),
-  ('category.create',  'category','create',  'Tambah kategori'),
-  ('category.read',    'category','read',    'Lihat kategori'),
-  ('category.update',  'category','update',  'Ubah kategori'),
-  ('category.delete',  'category','delete',  'Hapus kategori'),
-  ('user.create',      'user','create',      'Tambah user'),
-  ('user.read',        'user','read',        'Lihat user'),
-  ('user.update',      'user','update',      'Ubah user'),
-  ('user.delete',      'user','delete',      'Hapus user'),
-  ('role.create',      'role','create',      'Tambah role'),
-  ('role.read',        'role','read',        'Lihat role'),
-  ('role.update',      'role','update',      'Ubah role'),
-  ('role.delete',      'role','delete',      'Hapus role')
-ON DUPLICATE KEY UPDATE description = VALUES(description);
-
--- super_admin: semua permission
-INSERT INTO role_permissions (role_id, permission_id)
-SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
-WHERE r.role_name = 'super_admin'
-ON DUPLICATE KEY UPDATE granted_at = granted_at;
-
--- admin: full CRUD data (influencer, account, tier, category); tanpa user/role
-INSERT INTO role_permissions (role_id, permission_id)
-SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
-WHERE r.role_name = 'admin' AND p.resource IN ('influencer','account','tier','category')
-ON DUPLICATE KEY UPDATE granted_at = granted_at;
-
--- user: input, update, view data; tanpa delete; tanpa user/role
-INSERT INTO role_permissions (role_id, permission_id)
-SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
-WHERE r.role_name = 'user'
-  AND p.resource IN ('influencer','account','tier','category')
-  AND p.action IN ('create','read','update')
-ON DUPLICATE KEY UPDATE granted_at = granted_at;
-
--- User awal super_admin. GANTI password_hash sebelum produksi.
-INSERT INTO users (role_id, username, email, password_hash, nama_lengkap)
-SELECT id, 'superadmin', 'admin@dbgv.local', 'GANTI_DENGAN_HASH_ASLI', 'Super Admin'
-FROM roles WHERE role_name = 'super_admin'
-ON DUPLICATE KEY UPDATE nama_lengkap = VALUES(nama_lengkap);
+INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`, `granted_at`) VALUES
+(1, 1, NOW()),
+(1, 2, NOW()),
+(1, 3, NOW()),
+(1, 4, NOW()),
+(1, 5, NOW()),
+(1, 6, NOW()),
+(1, 7, NOW()),
+(1, 8, NOW()),
+(1, 9, NOW()),
+(1, 10, NOW()),
+(1, 11, NOW()),
+(1, 12, NOW()),
+(1, 13, NOW()),
+(1, 14, NOW()),
+(1, 15, NOW()),
+(1, 16, NOW()),
+(1, 17, NOW()),
+(1, 18, NOW()),
+(1, 19, NOW()),
+(1, 20, NOW()),
+(2, 1, NOW()),
+(2, 2, NOW()),
+(2, 3, NOW()),
+(2, 4, NOW()),
+(2, 5, NOW()),
+(2, 6, NOW()),
+(2, 7, NOW()),
+(2, 8, NOW()),
+(2, 9, NOW()),
+(2, 10, NOW()),
+(2, 11, NOW()),
+(2, 12, NOW()),
+(2, 13, NOW()),
+(2, 14, NOW()),
+(2, 15, NOW()),
+(2, 16, NOW()),
+(3, 1, NOW()),
+(3, 2, NOW()),
+(3, 3, NOW()),
+(3, 6, NOW()),
+(3, 10, NOW()),
+(3, 13, NOW()),
+(3, 14, NOW()),
+(3, 15, NOW()),
+(3, 18, NOW()),
+(4, 2, NOW()),
+(4, 6, NOW()),
+(4, 10, NOW()),
+(4, 14, NOW()),
+(4, 18, NOW());
