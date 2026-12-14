@@ -1,0 +1,91 @@
+/* GridVoice 6.2 — continuous, damped scroll motion; no scroll hijacking. */
+(() => {
+  'use strict';
+  function init() {
+    const root = document.querySelector('.gv-v5');
+    if (!root || root.dataset.motionReady) return;
+    root.dataset.motionReady = '6.2';
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const mobile = matchMedia('(max-width:760px)');
+    const hero = root.querySelector('.gv-editorial');
+    const team = root.querySelector('.gv-team-art img');
+    const orb = root.querySelector('.gv-mini-orbit img');
+    const orbWrap = root.querySelector('.gv-mini-orbit');
+    const panels = [...root.querySelectorAll('.gv-activity,.gv-quick,.gv-recent')];
+    const visuals = [team,orb].filter(Boolean);
+    const moving = [...visuals,...panels];
+    const clamp = x => Math.max(0,Math.min(1,x));
+    const ease = x => x*x*(3-2*x);
+    const round = x => x.toFixed(3);
+    const scroll = () => window.scrollY || document.documentElement.scrollTop || 0;
+    let frame=0,last=0,current=0,target=0,active=false,geometry=[],heroTop=0,heroHeight=1,viewport=1,maxScroll=0;
+    let focused = null;
+    // offset geometry does not include transforms, so moving panels cannot feed back into scroll progress.
+    function topOf(el){let y=0;for(let n=el;n;n=n.offsetParent)y+=n.offsetTop;return y;}
+    function measure(){
+      viewport=window.innerHeight || 1;
+      maxScroll=Math.max(0,document.documentElement.scrollHeight-viewport);
+      if(hero){heroTop=topOf(hero);heroHeight=Math.max(1,hero.offsetHeight);}
+      geometry=panels.map(el=>{
+        const top=topOf(el);
+        const start=top-viewport*.98;
+        const end=Math.max(start+1,Math.min(top-viewport*.62,maxScroll));
+        return {el,start,end,initial:top<viewport*.78};
+      });
+    }
+    function paint(y){
+      const compact=mobile.matches;
+      const p=ease(clamp((y-heroTop+viewport*.24)/(heroHeight*.78)));
+      // Only decorative artwork is transformed in the glass hero; no per-frame blur or shadow changes.
+      if(team)team.style.transform=`translate3d(0,${round(-p*(compact?13:34))}px,0) scale(${round(1-p*.018)})`;
+      if(orb)orb.style.transform=`perspective(700px) translate3d(0,${round(p*(compact?9:22))}px,0) rotateY(${round(p*25)}deg) rotateZ(${round(p*9)}deg)`;
+      for(const g of geometry){
+        const t=g.initial||g.el===focused?1:ease(clamp((y-g.start)/(g.end-g.start)));
+        const d=1-t;
+        // No opacity jumps or animation restarts; tables stay readable even during motion.
+        if(t>=.9999){g.el.style.removeProperty('translate');g.el.style.removeProperty('rotate');g.el.style.removeProperty('scale');g.el.style.removeProperty('opacity');}
+        else {
+          g.el.style.translate=`0 ${round(d*(compact?12:28))}px`;
+          if(!compact&&!g.el.matches('.gv-recent'))g.el.style.rotate=`x ${round(d*5)}deg`;
+          else g.el.style.removeProperty('rotate');
+          g.el.style.scale=String(round(1-d*(compact?.008:.018)));
+          g.el.style.opacity=String(round(1-d*.12));
+        }
+      }
+    }
+    function tick(now){
+      frame=0;if(!active)return;
+      const dt=last?Math.min(50,Math.max(1,now-last)):16.7;last=now;
+      // Exponential damping is frame-rate independent; continue after the wheel stops until settled.
+      current+=(target-current)*(1-Math.exp(-dt/90));
+      if(Math.abs(target-current)<.12)current=target;
+      paint(current);
+      if(current!==target)frame=requestAnimationFrame(tick);else last=0;
+    }
+    function schedule(){if(active&&!frame){last=0;frame=requestAnimationFrame(tick);}}
+    function onScroll(){target=scroll();schedule();}
+    function resize(){if(!active)return;measure();target=scroll();schedule();}
+    function clear(){for(const el of moving){for(const prop of ['transform','translate','rotate','scale','opacity','will-change','transition'])el.style.removeProperty(prop);}orbWrap?.style.removeProperty('animation');}
+    function configure(){
+      active=false;if(frame)cancelAnimationFrame(frame);frame=0;last=0;clear();
+      if(reduced.matches){root.dataset.motionState='reduced';return;}
+      active=true;root.dataset.motionState='active';
+      // Disable inherited decorative looping animation so it cannot compete with scroll motion.
+      if(orbWrap)orbWrap.style.animation='none';
+      for(const el of visuals){el.style.willChange='transform';el.style.transition='none';}
+      for(const el of panels)el.style.transition='none';
+      measure();current=target=scroll();paint(current);
+    }
+    window.addEventListener('scroll',onScroll,{passive:true});
+    window.addEventListener('resize',resize,{passive:true});
+    window.addEventListener('pageshow',resize);
+    reduced.addEventListener('change',configure);mobile.addEventListener('change',resize);
+    if('ResizeObserver' in window){const ro=new ResizeObserver(resize);ro.observe(root);if(hero)ro.observe(hero);}
+    root.addEventListener('focusin',e=>{focused=panels.find(el=>el.contains(e.target))||null;schedule();});
+    root.addEventListener('focusout',()=>{focused=null;schedule();});
+    document.fonts?.ready.then(resize);
+    configure();
+    console.info('[GridVoice] Dashboard motion 6.2:',root.dataset.motionState);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
