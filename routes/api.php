@@ -59,9 +59,9 @@ Route::middleware('auth:sanctum')->group(function () {
         ->whereIn('platform', ['instagram', 'tiktok', 'x', 'twitter', 'thread', 'youtube'])
         ->group(function () {
             Route::get('/', [PlatformAccountController::class, 'index']);
-            // Nama permission = account.* (lihat script_database_clean.sql & RbacSeeder).
-            Route::middleware('perm:account,create')->post('/', [PlatformAccountController::class, 'store']);
-            Route::middleware('perm:account,update')->put('/{account}', [PlatformAccountController::class, 'update']);
-            Route::middleware('perm:account,delete')->delete('/{account}', [PlatformAccountController::class, 'destroy']);
+            // Nama permission = platform_data.* (lihat seed_rbac.sql & RbacSeeder).
+            Route::middleware('perm:platform_data,create')->post('/', [PlatformAccountController::class, 'store']);
+            Route::middleware('perm:platform_data,update')->put('/{account}', [PlatformAccountController::class, 'update']);
+            Route::middleware('perm:platform_data,delete')->delete('/{account}', [PlatformAccountController::class, 'destroy']);
         });
 });
