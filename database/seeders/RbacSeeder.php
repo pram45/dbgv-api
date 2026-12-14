@@ -11,24 +11,30 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Seed RBAC: roles, permissions, role_permissions, dan user superadmin awal.
  * Idempoten — aman dijalankan ulang (updateOrCreate / sync).
+ *
+ * Desain kanonis (keputusan 14 Des 2026): permission platform_data/region/
+ * category/influencer/user, role super_admin/admin/editor/viewer.
+ * Selaras dengan middleware perm:* di routes/api.php dan seed_rbac.sql.
+ * DB hasil import dump lama: jalankan database/sql/rbac_cleanup_20261214.sql
+ * setelah seeder ini untuk membuang permission account/tier/role + role user.
  */
 class RbacSeeder extends Seeder
 {
-    /** resource => daftar action (selaras dengan script_database_clean.sql) */
+    /** resource => daftar action */
     private const RESOURCES = [
-        'influencer' => ['create', 'read', 'update', 'delete'],
-        'account'    => ['create', 'read', 'update', 'delete'],
-        'tier'       => ['create', 'read', 'update', 'delete'],
-        'category'   => ['create', 'read', 'update', 'delete'],
-        'user'       => ['create', 'read', 'update', 'delete'],
-        'role'       => ['create', 'read', 'update', 'delete'],
+        'influencer'    => ['create', 'read', 'update', 'delete'],
+        'platform_data' => ['create', 'read', 'update', 'delete'],
+        'category'      => ['create', 'read', 'update', 'delete'],
+        'region'        => ['create', 'read', 'update', 'delete'],
+        'user'          => ['create', 'read', 'update', 'delete'],
     ];
 
     /** role => [deskripsi, aturan permission] */
     private const ROLES = [
-        'super_admin' => ['Akses penuh termasuk tambah/hapus akses user (kelola user & role)', '*'],
-        'admin'       => ['Kelola data KOL termasuk delete data; tanpa kelola user/role', 'data_full'],
-        'user'        => ['Input, update, view data; tidak boleh delete', 'data_no_delete'],
+        'super_admin' => ['Akses penuh termasuk kelola user', '*'],
+        'admin'       => ['Kelola semua data KOL; tanpa kelola user', 'all_except_user'],
+        'editor'      => ['Baca semua; tambah/ubah influencer & akun platform', 'editor'],
+        'viewer'      => ['Hanya baca', 'read_only'],
     ];
 
     public function run(): void
@@ -74,12 +80,19 @@ class RbacSeeder extends Seeder
         $all = Permission::query();
 
         $ids = match ($rule) {
-            '*'              => $all->pluck('id'),
-            'data_full'      => $all->whereIn('resource', ['influencer', 'account', 'tier', 'category'])->pluck('id'),
-            'data_no_delete' => $all->whereIn('resource', ['influencer', 'account', 'tier', 'category'])
-                                    ->whereIn('action', ['create', 'read', 'update'])
-                                    ->pluck('id'),
-            default          => collect(),
+            '*'               => $all->whereIn('resource', array_keys(self::RESOURCES))->pluck('id'),
+            'all_except_user' => $all->whereIn('resource', ['influencer', 'platform_data', 'category', 'region'])->pluck('id'),
+            'editor'          => $all->whereIn('resource', array_keys(self::RESOURCES))
+                                    ->where(function ($q) {
+                                        $q->where('action', 'read')
+                                          ->orWhere(function ($q2) {
+                                              $q2->whereIn('resource', ['influencer', 'platform_data'])
+                                                 ->whereIn('action', ['create', 'update']);
+                                          });
+                                    })->pluck('id'),
+            'read_only'       => $all->whereIn('resource', array_keys(self::RESOURCES))
+                                    ->where('action', 'read')->pluck('id'),
+            default           => collect(),
         };
 
         return $ids->all();
