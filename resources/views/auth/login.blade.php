@@ -391,11 +391,6 @@
 
             <div class="form-bottom">
 
-                <label class="remember">
-                    <input type="checkbox" name="remember" value="1">
-                    Remember Me
-                </label>
-
                 <button type="submit" class="login-btn">
                     Sign In
                 </button>
