@@ -11,7 +11,7 @@ class TwitterAccount extends PlatformAccount
         'rate_carousel_post', 'rate_text_video',
     ];
 
-    protected $table = 'data_twitter';
+    protected $table = 'data_x';
 
     protected $fillable = [
         'influencer_id', 'username', 'link', 'followers', 'tier', 'er', 'catatan',

@@ -1,0 +1,610 @@
+.db-page {
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 10px 4px 35px;
+    color: #292524;
+    font-family: inherit;
+}
+
+.db-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.db-eyebrow {
+    color: #a8a29e;
+    font-size: 13px;
+    margin-bottom: 7px;
+}
+
+.db-heading h1 {
+    font-size: 30px;
+    font-weight: 700;
+    color: #292524;
+    margin: 0;
+}
+
+.db-sample-label {
+    font-size: 13px;
+    color: #9a3412;
+    background: #fff1e8;
+    border: 1px solid #fed7aa;
+    border-radius: 20px;
+    padding: 8px 14px;
+}
+
+
+.db-panel {
+    background: #fff;
+    border: 1px solid #eee9e5;
+    border-radius: 10px;
+    margin-bottom: 22px;
+    overflow: hidden;
+}
+
+.db-filter-panel {
+    padding: 24px;
+}
+
+.db-filter-panel h2,
+.db-panel-heading h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #292524;
+    margin: 0 0 18px;
+}
+
+.db-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 20px 24px;
+    border-bottom: 1px solid #f0eeec;
+}
+
+.db-panel-heading h2 {
+    margin: 0 0 5px;
+}
+
+.db-panel-heading p {
+    color: #a8a29e;
+    font-size: 13px;
+    margin: 0;
+}
+
+.db-record-count {
+    background: #fff1e8;
+    color: #c2410c;
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+
+
+.db-reference-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    align-items: end;
+}
+
+.db-reference-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.db-reference-filters label span {
+    font-size: 14px;
+    font-weight: 600;
+    color: #57534e;
+}
+
+.db-reference-filters input,
+.db-reference-filters select {
+    width: 100%;
+    height: 44px;
+    padding: 0 13px;
+    border: 1px solid #e7e5e4;
+    border-radius: 6px;
+    outline: none;
+    background: #fff;
+    color: #44403c;
+    font-size: 14px;
+}
+
+.db-reference-filters input:focus,
+.db-reference-filters select:focus {
+    border-color: #ea580c;
+    box-shadow: 0 0 0 2px rgba(234, 88, 12, .09);
+}
+
+.db-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+}
+
+.db-search-btn,
+.db-reset-btn {
+    height: 42px;
+    border-radius: 6px;
+    padding: 0 22px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.db-search-btn {
+    background: #c2410c;
+    color: #fff;
+    border: 1px solid #c2410c;
+}
+
+.db-search-btn:hover {
+    background: #9a3412;
+}
+
+.db-reset-btn {
+    background: #fff;
+    color: #57534e;
+    border: 1px solid #d6d3d1;
+}
+
+.db-reset-btn:hover {
+    background: #f5f5f4;
+}
+
+/* ========================================
+   PLATFORM LOGO
+======================================== */
+
+/* Pilihan platform di filter (logo bisa diklik) */
+.db-platform-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.db-platform-option {
+    position: relative;
+    cursor: pointer;
+}
+
+/* Timpa gaya input filter supaya checkbox/radio tidak melebar */
+.db-reference-filters .db-platform-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.db-platform-option .db-platform-icon {
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    border: 1px solid #e7e5e4;
+    border-radius: 8px;
+    background: #fff;
+    transition: .2s ease;
+}
+
+.db-platform-option:hover .db-platform-icon {
+    background: #fff7ed;
+    border-color: #fed7aa;
+}
+
+.db-platform-option input:checked + .db-platform-icon {
+    background: #fff1e8;
+    border-color: #ea580c;
+    box-shadow: 0 0 0 2px rgba(234, 88, 12, .12);
+}
+
+.db-platform-option input:focus-visible + .db-platform-icon {
+    outline: 2px solid #ea580c;
+    outline-offset: 2px;
+}
+
+
+.db-platform {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.db-platform-icon {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    fill: currentColor;
+}
+
+.db-platform.instagram .db-platform-icon,
+.db-platform-option.instagram .db-platform-icon { color: #e1306c; }
+
+.db-platform.tiktok .db-platform-icon,
+.db-platform-option.tiktok .db-platform-icon { color: #111111; }
+
+.db-platform.youtube .db-platform-icon,
+.db-platform-option.youtube .db-platform-icon { color: #ff0000; }
+
+.db-platform.x .db-platform-icon,
+.db-platform-option.x .db-platform-icon { color: #111111; }
+
+
+
+.db-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.db-table {
+    width: 100%;
+    min-width: 1250px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.db-table thead {
+    background: #faf9f8;
+}
+
+.db-table th {
+    padding: 15px 16px;
+    color: #78716c;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    border-bottom: 1px solid #eee9e5;
+}
+
+.db-table td {
+    padding: 15px 16px;
+    color: #57534e;
+    font-size: 14px;
+    border-bottom: 1px solid #f0eeec;
+    white-space: nowrap;
+}
+
+.db-table tbody tr:hover {
+    background: #fffaf7;
+}
+
+.db-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.db-table td strong {
+    color: #292524;
+    font-weight: 600;
+}
+
+/* Tier badges */
+
+.db-tier {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.db-tier.nano {
+    color: #0f766e;
+    background: #ccfbf1;
+}
+
+.db-tier.micro {
+    color: #1d4ed8;
+    background: #dbeafe;
+}
+
+.db-tier.macro {
+    color: #c2410c;
+    background: #ffedd5;
+}
+
+.db-tier.mega {
+    color: #7e22ce;
+    background: #f3e8ff;
+}
+
+
+
+.db-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.db-actions button {
+    padding: 8px 12px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.db-detail-btn {
+    color: #c2410c;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    cursor: pointer;
+}
+
+.db-detail-btn:hover {
+    background: #ffedd5;
+}
+
+.db-list-btn {
+    color: #57534e;
+    background: #f5f5f4;
+    border: 1px solid #e7e5e4;
+}
+
+.db-add-btn {
+    color: #fff;
+    background: #c2410c;
+    border: 1px solid #c2410c;
+}
+
+.db-actions button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.db-empty {
+    padding: 25px;
+    color: #a8a29e;
+    text-align: center;
+    font-size: 14px;
+}
+
+
+
+.db-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(28, 25, 23, .48);
+    overflow-y: auto;
+}
+
+.db-modal[hidden] {
+    display: none;
+}
+
+.db-modal-card {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, .18);
+}
+
+.db-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 26px;
+    border-bottom: 1px solid #eee9e5;
+}
+
+.db-modal-header h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: #292524;
+    margin: 0;
+}
+
+.db-modal-close {
+    width: 34px;
+    height: 34px;
+    border: none;
+    background: transparent;
+    color: #78716c;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.db-modal-close:hover {
+    color: #c2410c;
+}
+
+.db-modal-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 25px;
+    padding: 26px;
+}
+
+.db-modal-content section h3 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: #c2410c;
+    padding-bottom: 12px;
+    margin: 0 0 15px;
+    border-bottom: 1px solid #f0eeec;
+}
+
+.db-info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f5f5f4;
+}
+
+.db-info-item span {
+    font-size: 13px;
+    color: #a8a29e;
+}
+
+.db-info-item strong {
+    font-size: 15px;
+    color: #44403c;
+    font-weight: 600;
+}
+
+.db-info-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 15px;
+}
+
+.db-contact-card {
+    padding: 16px;
+    background: #faf9f8;
+    border: 1px solid #eee9e5;
+    border-radius: 7px;
+}
+
+.db-contact-card p {
+    font-size: 14px;
+    color: #78716c;
+    margin: 0 0 12px;
+    overflow-wrap: anywhere;
+}
+
+.db-contact-card p:last-child {
+    margin-bottom: 0;
+}
+
+.db-contact-card strong {
+    color: #44403c;
+    font-weight: 600;
+}
+
+.db-modal-content section h3.db-rate-heading {
+    margin-top: 27px;
+}
+
+.db-rate-card {
+    border: 1px solid #eee9e5;
+    border-radius: 7px;
+    overflow: hidden;
+}
+
+.db-rate-card div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 14px;
+    border-bottom: 1px solid #f0eeec;
+}
+
+.db-rate-card div:last-child {
+    border-bottom: none;
+}
+
+.db-rate-card span {
+    color: #78716c;
+    font-size: 14px;
+}
+
+.db-rate-card strong {
+    color: #c2410c;
+    font-size: 14px;
+}
+
+.db-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 16px 26px;
+    border-top: 1px solid #eee9e5;
+}
+
+.db-modal-footer button {
+    background: #c2410c;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.db-modal-footer button:hover {
+    background: #9a3412;
+}
+
+
+
+@media (max-width: 1100px) {
+    .db-reference-filters {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .db-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .db-heading h1 {
+        font-size: 26px;
+    }
+
+    .db-reference-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .db-modal-content {
+        grid-template-columns: 1fr;
+        gap: 25px;
+    }
+}
+
+@media (max-width: 480px) {
+    .db-page {
+        padding: 5px 0 25px;
+    }
+
+    .db-filter-panel {
+        padding: 16px;
+    }
+
+    .db-reference-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .db-filter-actions {
+        margin-top: 5px;
+    }
+
+    .db-modal {
+        padding: 10px;
+    }
+
+    .db-modal-content {
+        padding: 17px;
+    }
+
+    .db-modal-header,
+    .db-modal-footer {
+        padding-left: 17px;
+        padding-right: 17px;
+    }
+}

@@ -1,0 +1,14 @@
+### Login
+POST http://dbgv-api.test/api/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "username": "admin",
+  "password": "Admin12345!"
+}
+
+###
+GET http://dbgv-api.test/api/influencers?limit=5
+Accept: application/json
+Authorization: Bearer 1|upezY8hkMOw3WVFgliKmrrrLA9WSgRtOEDspl1JCaa60161d
