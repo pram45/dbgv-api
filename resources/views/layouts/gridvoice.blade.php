@@ -27,6 +27,9 @@
         </div>
     </dialog>
     <div id="gv-toast" class="gv-toast" role="status" hidden></div>
+    <form id="gv-logout-form" method="POST" action="{{ route('logout') }}" hidden>
+        @csrf
+    </form>
     @stack('page-scripts')
 </body>
 </html>

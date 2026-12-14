@@ -28,7 +28,7 @@ Route::post('/login', function (Request $request) {
     }
 
     return back()->with('error', 'Username atau password salah.');
-});
+})->middleware('throttle:5,1');
 
 Route::post('/logout', function (Request $request) {
     Auth::logout();
