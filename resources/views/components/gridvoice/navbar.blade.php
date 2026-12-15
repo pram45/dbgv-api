@@ -44,11 +44,17 @@
                     aria-expanded="false"
                     aria-controls="gv-profile-menu">
 
-                <span class="gv-avatar">GG</span>
+                @php
+                    $navUser = auth()->user();
+                    $navName = $navUser?->nama_lengkap ?: $navUser?->username ?? 'GridVoice';
+                    $navInitials = collect(preg_split('/\s+/', trim($navName)))->take(2)
+                        ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
+                @endphp
+                <span class="gv-avatar">{{ $navInitials !== '' ? $navInitials : 'GV' }}</span>
 
                 <span class="gv-profile-copy">
-                    <strong>Giacomo Guilizzoni</strong>
-                    <small>Entry access</small>
+                    <strong>{{ $navName }}</strong>
+                    <small>{{ $navUser?->role?->role_name ?? 'User' }}</small>
                 </span>
 
                 <svg class="gv-chevron">
