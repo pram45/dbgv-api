@@ -2,7 +2,7 @@
 -- Sumber: export development_datalib 14 Des 2026. Jalankan setelah script_database_clean.sql
 -- di database kosong. influencers.region_id = level paling spesifik yang diketahui.
 
-INSERT INTO `region` (`id`, `parent_id`, `name`, `type`, `created_at`, `updated_at`) VALUES
+INSERT IGNORE INTO `region` (`id`, `parent_id`, `name`, `type`, `created_at`, `updated_at`) VALUES
 (1, NULL, 'Indonesia', 'country', '2026-11-27 15:43:55', '2026-11-27 08:43:55'),
 (2, 1, 'Aceh', 'province', '2026-11-27 15:43:55', '2026-11-27 08:43:55'),
 (3, 1, 'Sumatera Utara', 'province', '2026-11-27 15:43:55', '2026-11-27 08:43:55'),
