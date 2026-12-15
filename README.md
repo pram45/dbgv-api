@@ -14,8 +14,12 @@ composer install
 cp .env.example .env
 php artisan key:generate
 
-# Sesuaikan kredensial MySQL di .env (DB_DATABASE=DBGV), lalu:
-php artisan migrate --seed     # buat 13 tabel + seed RBAC + data contoh
+# Sesuaikan kredensial MySQL di .env (DB_DATABASE=dbgv), lalu:
+php artisan migrate --seed     # buat tabel + seed RBAC + 38 provinsi/514 kab-kota + 138 kategori + data contoh
+# Untuk produksi (tanpa DemoSeeder):
+# php artisan db:seed --class=RbacSeeder --force
+# php artisan db:seed --class=RegionSeeder --force
+# php artisan db:seed --class=MasterCategorySeeder --force
 php artisan serve              # http://localhost:8000
 ```
 
@@ -35,8 +39,9 @@ app/
 
 database/
 ├─ migrations/             0001_01_01_000000_create_dbgv_schema.php  ← jalankan SQL DBGV
-├─ seeders/                RbacSeeder, DemoSeeder
-└─ sql/                    script_database_clean.sql, seed_rbac.sql  (sumber kebenaran skema)
+├─ seeders/                RbacSeeder, RegionSeeder, MasterCategorySeeder, DemoSeeder
+└─ sql/                    script_database_clean.sql, seed_rbac.sql,
+                           seed_region.sql, seed_region_kota.sql, seed_master_categories.sql
 ```
 
 ## Keputusan desain

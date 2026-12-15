@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RbacSeeder::class,
+            RegionSeeder::class,
+            MasterCategorySeeder::class,
             DemoSeeder::class,
         ]);
     }
