@@ -41,7 +41,7 @@ database/
 ├─ migrations/             0001_01_01_000000_create_dbgv_schema.php  ← jalankan SQL DBGV
 ├─ seeders/                RbacSeeder, RegionSeeder, MasterCategorySeeder, DemoSeeder
 └─ sql/                    script_database_clean.sql, seed_rbac.sql,
-                           seed_region.sql, seed_region_kota.sql, seed_master_categories.sql
+                           seed_region.sql, seed_master_categories.sql
 ```
 
 ## Keputusan desain

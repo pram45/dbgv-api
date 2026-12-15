@@ -14,11 +14,10 @@ class RegionSeeder extends Seeder
 {
     public function run(): void
     {
-        foreach (['sql/seed_region.sql', 'sql/seed_region_kota.sql'] as $file) {
-            $sql = File::get(database_path($file));
-            $sql = preg_replace('/^\s*SELECT\b.*?;/mis', '', $sql);
+        // seed_region.sql sudah lengkap: negara + provinsi + 514 kabupaten/kota.
+        $sql = File::get(database_path('sql/seed_region.sql'));
+        $sql = preg_replace('/^\s*SELECT\b.*?;/mis', '', $sql);
 
-            DB::unprepared($sql);
-        }
+        DB::unprepared($sql);
     }
 }
