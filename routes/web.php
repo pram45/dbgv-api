@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\EntryController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\UserManagementController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -45,4 +47,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard-preview', [DashboardController::class, 'index'])->name('dashboard.preview');
     Route::get('/entry-preview', [EntryController::class, 'create'])->name('entry.preview');
     Route::post('/entry', [EntryController::class, 'store'])->name('entry.store');
+    // URL '/users-preview' dan '/profile-preview' cocok dengan tautan sidebar/navbar GridVoice.
+    Route::get('/users-preview', [UserManagementController::class, 'index'])->name('users.preview');
+    Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
+    Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
+    Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
+    Route::get('/profile-preview', [ProfileController::class, 'index'])->name('profile.preview');
+    Route::post('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 });
